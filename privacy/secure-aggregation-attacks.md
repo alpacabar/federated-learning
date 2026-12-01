@@ -2,7 +2,7 @@
 
 > **Claim:** Secure Aggregation (SA) on its own doesn't guarantee privacy in either Centralized FL (CFL) or Decentralized FL (DFL). Attackers get around it through weaknesses in the **structure** (topology), at the **node** level (malicious server or clients), and at the **aggregation** level (participation patterns and time).
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-12-01_
 
 ---
 
@@ -75,7 +75,7 @@ Legend: 🔴 saturated / overstudied · 🟡 moderate · 🟢 understudied · �
 | Directed / Push-Sum and **time-varying** topologies | 🟢 | Directed graphs are covered only formally in Yu et al. For dynamic topologies there's only an EPFL student report suggesting they *help* privacy. |
 | Noise-tolerant lattice attacks vs central DP | 🟢 | Future work in Yu et al. The DP × lattice interaction is unexplored. |
 | **Active/malicious** nodes in DFL+SA (a DFL analog of model inconsistency: sending different states to different neighbors) | ⚪ | Pasquini 2023 covers active DFL adversaries but not under SA. I found nothing combining the two. |
-| **Hierarchical FL (client–edge–cloud) + SA** privacy attacks | ⚪ | HFL+SA work is protocol and info-theoretic rate design (e.g. H-SecCoGC, HSA rate regions). I found no attacks that exploit an edge aggregator or the cluster structure. ← relevant to ITRC 2세부 (HFL) |
+| **Hierarchical FL (client–edge–cloud) + SA** privacy attacks | ⚪ | HFL+SA work is protocol and info-theoretic rate design (e.g. H-SecCoGC, HSA rate regions). I found no attacks that exploit an edge aggregator or the cluster structure. Note: a static tree is acyclic (Dekker 2025), so leakage likely needs client mobility, small clusters or edge+cloud collusion. See [ideas/hfl-secure-aggregation-leakage.md](../ideas/hfl-secure-aggregation-leakage.md). ← ITRC 2세부 |
 | Combining temporal priors (Mrini) with SA in DFL | ⚪ | Mrini assumes no SA and Yu is single-round. Nobody has merged them. |
 | Defenses that are both girth-aware **and** asymmetry-aware | ⚪ | Dekker's girth defense hasn't been tested against the lattice attack. |
 | Sybil-resistant participant verification for SA | 🟢 | Flagged as open by Boenisch et al. |

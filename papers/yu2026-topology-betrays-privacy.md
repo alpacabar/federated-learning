@@ -41,3 +41,28 @@
 ## My notes
 - Possible extension to **hierarchical FL**: an edge aggregator sees asymmetric partial sums, much like a sparse DFL graph (ITRC 2세부).
 - See the gap analysis in [../privacy/secure-aggregation-attacks.md](../privacy/secure-aggregation-attacks.md).
+
+## Worked example: how lattice reduction recovers A and X
+Core subgraph with 3 colluders (C1–C3) and 2 honest nodes (H1, H2). Each colluder first subtracts the terms it already knows (its own update and the other colluders'). Hidden truth: `x_H1 = 37`, `x_H2 = 52`, and non-uniform scaled weights (the mHLCP case):
+
+```
+┌ y₁ ┐   ┌ 1  2 ┐              ┌ 141 ┐
+│ y₂ │ = │ 2  1 │ · ┌ 37 ┐  =  │ 126 │      H = A · X
+└ y₃ ┘   └ 1  1 ┘   └ 52 ┘     └  89 ┘
+```
+- **H** (M × u): what colluders observe. Each row is one colluder's leftover sum.
+- **A** (M × N): mixing weights, scaled to small integers. Each column is one honest node. **Small.**
+- **X** (N × u): the honest updates. **Large.** This is what the attacker wants.
+
+If all weights are equal, every row of A is the same (rank-deficient) and there's no unique solution. That's why symmetric topologies are safe.
+
+1. **Cancel H** (LLL on the orthogonal lattice): `y = (1, 1, −3)`, since `141 + 126 − 3·89 = 0`. The same y also cancels A's columns: `y·(1,2,1) = 0`, `y·(2,1,1) = 0`. With many model coordinates (u columns), a short y that cancels every column must cancel A.
+2. **Flip back** (completion + BKZ): the shortest vectors that y cancels give the candidates `(1,−1,0)`, `(1,2,1)`, `(2,1,1)`, `(3,0,1)`, `(0,3,1)`.
+3. **Structural filtering:** drop negative weights and weights > c = 2, then check the known row totals: `(1,2,1) + (2,1,1) = (3,3,2)`. Only A's true columns survive.
+4. **Solve:** `[1 2; 2 1]·x = (141, 126)` gives `x_H1 = 37`, `x_H2 = 52`. Check: `37 + 52 = 89`. Needs M ≥ N (3 ≥ 2).
+
+Simplifications: the real attack works mod Q, with weights scaled by β (e.g. 1/4 × 4 = 1), and uses many coordinates in step 1. The recovered columns may come out swapped (permutation ambiguity).
+
+**Why aggregate-level DP stops it:** step 1 needs H to cancel exactly, and noise `E` breaks that. The noise-tolerant variant (augmented basis `[[λI, −Ỹ], [0, QI]]`) still recovers about 25–50% of the vectors.
+
+**Trivial attack, concretely:** C4 has inputs from {C4, C3, H3} with equal weights 1/3, so `s = (x_C4 + x_C3 + x_H3)/3` and `x_H3 = 3s − x_C4 − x_C3`. In directed graphs the weight to H3 is unknown, so this gives a finite set of candidates instead.

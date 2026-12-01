@@ -56,3 +56,41 @@ One-shot secure aggregation: each client sends **one** message and goes offline,
 ## Relevance to my work
 - Covers the server-tampering and model-inconsistency attacks, but it's still **per aggregation** and centralized. Multi-round participation leakage (Lam 2021, So 2023), sybils beyond the minority threshold (Boenisch 2023) and DFL topology attacks (Yu 2026) are out of scope.
 - Hierarchical FL: could an edge aggregator act as the "server" with a per-cluster committee? The CRS, PKI and hint costs per cluster would need checking.
+
+## Explainers (for presenting)
+
+### Residual leakage, with numbers
+Clients send `x1 = 5`, `x2 = 8`, `x3 = 3`, each as one ciphertext to the server.
+1. The committee decrypts the sum: `S1 = 16`.
+2. The server **keeps** the ciphertexts. It has to receive them to aggregate, nothing forces it to delete them, and clients are offline. It swaps client 1's ciphertext for a fake with known value `x1' = 0` and asks for a second decryption: `S2 = 11`.
+3. `x1 = S1 − S2 + x1' = 16 − 11 + 0 = 5`, so client 1 is exposed.
+
+The server can combine ciphertexts freely (additive homomorphism) but can't decrypt them itself, so **the committee is the gatekeeper**:
+- **Fix 1: decrypt only once.** Committee shares are bound to one aggregate ciphertext (`part-dec_j = sk_j · ct1`). Willow, OPA and TACITA all have this.
+- **Fix 2: no fake inputs (input soundness).** A fake without a valid client signature is rejected. Willow lacks this; OPA uses per-client signatures; TACITA uses one MKLHTS signature.
+
+The warm-up protocol shows why binding matters: if shares depend only on `tag`, the server can use them to decrypt **each individual** ciphertext (same key and tag).
+
+### Input soundness, in one line
+The committee only decrypts a sum that provably contains ≥ t genuine, signed client inputs. The server can't drop real clients or insert fakes.
+
+### "Server → committee" in the table
+The size of the message the server sends to **each** committee member per round, as N grows:
+- **O(N):** e.g. forwarding every client's signature.
+- **O(log N):** OPA spreads clients so each member gets about log N of them.
+- **O(1):** TACITA sends one aggregate ciphertext plus one signature, about 2.15 kB whether N is 32 or 1024.
+
+Willow itself sends one ciphertext to the committee and O(N) to its separate verifier. The O(N) is what it would cost to add input soundness naively.
+
+### Willow vs OPA vs TACITA
+All three are one-shot, single-server, committee-based secure aggregation protocols. Willow and OPA appeared at CRYPTO '25.
+
+| | Willow | OPA | TACITA |
+|---|---|---|---|
+| Hiding inputs | Key-homomorphic encryption; the key is encrypted to the committee | Secret shares, one per committee member (O(M)) | One STE ciphertext |
+| Committee setup | DKG every round | none per round | none per round (offline hints) |
+| Extra party | verifier | — | — |
+| Input soundness | **No**: the server fabricates ciphertexts to isolate a target | Yes (signatures) | Yes (MKLHTS) |
+| Privacy | DP at best | full | full (needs PKI + CRS) |
+
+Older protocols (Bonawitz 2017, Bell 2020, Flamingo 2023, LERNA, MicroSecAgg) are not one-shot, which is why TACITA compares itself only to Willow and OPA.
