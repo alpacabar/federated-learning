@@ -32,6 +32,8 @@ Motivating paper: [`../../papers/yu2026-topology-betrays-privacy.md`](../../pape
   observer learns **only** the weighted sum of that edge's device updates, never an
   individual update. It also knows the membership `a(i,t)` and the per-device weights
   `n_i` (FedAvg sample counts).
+- **Cloud sync:** one edge aggregation per cloud round (`K_edge = 1`); clients always
+  restart from the broadcast global model. `K_edge > 1` is an ablation (§9C).
 - **Out of scope (defense directions):** hiding membership or `n_i`, and adding
   edge-level noise — see the idea note.
 
@@ -136,6 +138,44 @@ Each `log_p*.npz` is a few hundred MB.
 ## 8. Next steps
 
 1. Fill §4.2 from the GPU run; compare against §4.1.
-2. Sharper non-IID (`α = 0.1`) as a second data point.
-3. Hidden weights → lattice attack (mHLCP), extending Yu et al. across rounds.
-4. Defense: edge-level DP and/or mobility-aware batch-consistent clustering.
+2. **Downstream privacy metric** (property inference under the Dirichlet split, then
+   membership inference) — proves cosine ≈ 0.9 is actual leakage, not just alignment (§9B).
+3. Sharper non-IID (`α = 0.1`) as a second data point.
+4. Hidden membership → mHSSP; hidden weights are large (`n_i` ∈ 100s–1000s) so are **not** a free port of Yu's small-entry lattice attack (§9A).
+5. Defense: edge-level DP (measure recovery-vs-σ curve) and mobility-aware batch-consistent clustering (§9D).
+
+## 9. Reviewer questions to address
+
+**A. Known `A` (least squares) vs hidden `A` (lattice).** The current threat model gives
+the attacker membership `a(i,t)` and weights `n_i`, so recovery is ordinary least squares —
+structurally like SHARE's multi-round re-clustering or Dekker et al.'s summation systems,
+inviting *"why not just anonymize device-to-edge routing?"*. Hiding `A` answers this, but
+note the regime: hiding **membership only** gives a binary matrix (mHSSP, clean analogue of
+Yu et al.); hiding **weights too** makes the entries the sample counts `n_i` ∈ 100s–1000s,
+which violate the *small-entry* assumption lattice reduction needs. So step 3 is **not** a
+free port of Yu's attack — recover binary membership (mHSSP) and handle weights separately,
+or quantize. This is both the answer to the objection and an honest limit of the attack.
+
+**B. Time-averaged updates on a non-linear CNN (most important).** Cosine ≈ 0.9 to the
+time-averaged update `(1/T)Σ_t Δ_i^{(t)}` on a *linear* model (§4.1) need not transfer to
+`SmallCNN`, where the 80 updates are gradients at 80 different parameter points and the
+average may be a smeared object that resists inversion. **Mitigation (required for a strong
+claim):** pair the reconstruction with a downstream privacy metric — property inference
+under the Dirichlet split first, then membership inference (as Lam et al. did on FedAvg) —
+to show the cosine translates to real leakage.
+
+**C. Cloud-sync frequency `K_edge`.** The method assumes every round restarts from the
+cloud model `w^{(t)}` (`K_edge = 1`), which this code does. Practical HFL (Wainakh et al.,
+Shahid et al.) often runs several edge-only aggregations before a cloud sync. With
+`K_edge > 1`, a cloud-level attacker loses the clean per-round reset (localized mixing
+returns), **but a colluding edge still observes every sub-step**, so the attack persists at
+the edge. State `K_edge = 1` in the setup and test `K_edge > 1` as an ablation.
+
+**D. Defenses vs literature.**
+- **Edge-level DP.** Yu et al.: local DP leaves the structure intact (`A(X+E)`), while
+  aggregate-level DP breaks the *exact* attack — but their noise-tolerant variant still
+  recovers ~25–50%, **not 0%**. So test edge-DP as a **recovery-vs-σ curve** against the
+  least-squares attack, not as a clean defeat.
+- **Mobility-aware batch-consistent clustering.** Mirrors So et al. (2023): constrain
+  participation sets across rounds so `rank(A)` stays deficient — i.e. force the system back
+  into the "disjoint / repeated-rows" regime that does not leak.
