@@ -1,6 +1,6 @@
 # Idea: Does hierarchy leak? Privacy of secure aggregation in Cloud–Edge–Device HFL
 
-_Status: proposal, not started · Drafted 2026-11-27 · Target: ITRC 2세부 (2027)_
+_Status: 🚧 developing, exploring options (see also [hfl-structural-leakage-dp.md](hfl-structural-leakage-dp.md)) · Drafted 2026-11-27 · Target: ITRC 2세부 (2027)_
 
 ## Motivation
 - The topology DFL paper (Yu et al., CCS 2026) shows that **graph structure** lets colluders undo secure aggregation.
