@@ -42,7 +42,7 @@ def main():
 
     gmodel = SmallCNN().to(device); lmodel = SmallCNN().to(device)
     P = flat_params(gmodel).numel(); print("param dim P =", P)
-    w = flat_params(gmodel).clone()
+    w = flat_params(gmodel).detach().cpu().clone()   # canonical weights kept on CPU
     T, N, K = args.rounds, args.devices, args.edges
     edge_sum = np.zeros((T, K, P), np.float32)      # observer sees this (SA output)
     true_accum = torch.zeros(N, P)                   # running sum of true updates (eval only)
@@ -53,7 +53,7 @@ def main():
         for i in range(N):
             set_flat_params(lmodel, w)
             wi = local_train(lmodel, loaders[i], args.lr, args.local_epochs, device)
-            upd[i] = (wi - w).cpu()
+            upd[i] = wi.detach().cpu() - w
         true_accum += upd
         for e in range(K):
             m = torch.tensor((a[t] == e), dtype=torch.float32) * torch.tensor(n_i, dtype=torch.float32)
