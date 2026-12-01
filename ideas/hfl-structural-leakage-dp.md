@@ -56,6 +56,9 @@ DP covers these attacks in theory (post-processing), *if ε is meaningful*. The 
 
 ---
 
+## Preliminary result (2026-12-01)
+First multi-round attack tested — see [../experiments/mobility-leakage/](../experiments/mobility-leakage/). On CIFAR-10 non-IID (linear-model verification): a static tree is unsolvable (rank 4/20), but ≥5% client mobility per round makes it full rank and recovers each client's time-averaged update at cos ≈ 0.86–0.92, despite ~86% per-round drift. Drift does **not** protect the client. GPU CNN run (hierarchical FedAvg) is set up to confirm on real CIFAR-10.
+
 ## Possible combined plan (small steps)
 | Step | What | Output |
 |---|---|---|

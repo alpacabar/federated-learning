@@ -19,3 +19,6 @@ Zira's federated learning research notes (S3Lab, PNU).
 
 ### Talks
 - [Paper reading: secure aggregation (CCS 2026)](talks/2026-11-ccs26-secagg-paper-reading.md): script · [slides](https://claude.ai/artifact/WHReNFxEVtywj9CxqT39gt) (private link)
+
+### Experiments
+- [mobility-leakage](experiments/mobility-leakage/): multi-round reconstruction attack on hierarchical FedAvg under client mobility (CIFAR-10 non-IID) — scripts + preliminary result
