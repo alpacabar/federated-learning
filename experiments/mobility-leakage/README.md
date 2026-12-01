@@ -37,6 +37,9 @@ Motivating paper: [`../../papers/yu2026-topology-betrays-privacy.md`](../../pape
 
 ## 3. Method
 
+![Method: mobility turns hierarchical secure aggregation into a solvable linear system](results/method.svg)
+
+
 Each round `t`, device `i` starts from the broadcast global model `w⁽ᵗ⁾`, trains locally,
 and produces an update `Δᵢ⁽ᵗ⁾ = wᵢ⁽ᵗ⁾ − w⁽ᵗ⁾`. The observer collects, for every edge `e`,
 
