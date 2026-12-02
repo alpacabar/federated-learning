@@ -1,6 +1,6 @@
 # 🚧 Developing idea: structural leakage of grouped secure aggregation in HFL, and whether hierarchical DP stops it
 
-_Status: **developing, still exploring other options** · Drafted 2026-12-01 · Not committed to · Possible fit: ITRC 2세부 (2027)_
+_Status: **active — first attack result in (2026-12-02), see Results below** · exploring defense + other options · Possible fit: ITRC 2세부 (2027)_
 
 Combines two candidate areas (anonymous clustering and hierarchical DP) into one possible attack → defense paper. Everything here is provisional.
 
@@ -56,8 +56,27 @@ DP covers these attacks in theory (post-processing), *if ε is meaningful*. The 
 
 ---
 
-## Preliminary result (2026-12-01)
-First multi-round attack tested — see [../experiments/mobility-leakage/](../experiments/mobility-leakage/). On CIFAR-10 non-IID (linear-model verification): a static tree is unsolvable (rank 4/20), but ≥5% client mobility per round makes it full rank and recovers each client's time-averaged update at cos ≈ 0.86–0.92, despite ~86% per-round drift. Drift does **not** protect the client. GPU CNN run (hierarchical FedAvg) is set up to confirm on real CIFAR-10.
+## Results so far (updated 2026-12-02)
+Multi-round attack on HFL mobility — full write-up and figures in
+[../experiments/mobility-leakage/](../experiments/mobility-leakage/). CIFAR-10 non-IID
+(Dirichlet α=0.3), 20 devices / 4 edges, 80 rounds.
+
+1. **Verification (linear model):** static tree unsolvable (rank 4/20); ≥5% mobility →
+   full rank; time-averaged update recovered at cos ≈ 0.86–0.92 despite ~86% per-round
+   drift. Drift does **not** protect the client.
+2. **Main run (SmallCNN):** same control (rank 4, cos 0.37), mobility makes it solvable,
+   recovery rises with mobility (cos 0.59 → 0.72 → 0.85 for p = 0.05/0.1/0.3). Lower than
+   the linear proxy — the 80 updates sit at 80 parameter points (expected). Rank is full at
+   every p>0, so **conditioning, not rank, drives fidelity**.
+3. **Downstream leakage (property inference):** dominant-class inference from the
+   *recovered* update reaches the true-update oracle at p = 0.3 (0.50, 5× random) — the
+   recovered vector carries a real private property, not just a high cosine. Confirms the
+   attack matters, with honest caveats (crude readout = lower bound; N=20 is coarse).
+
+**Takeaway:** in HFL, client mobility turns secure aggregation into a solvable, leaky
+system across rounds — the hierarchy's per-round global sync keeps the structure invertible,
+unlike DFL where coefficients compound. Next: harden property inference (trained readout +
+seeds), then the defense side (edge-level DP curve, mobility-aware clustering).
 
 ## Possible combined plan (small steps)
 | Step | What | Output |
