@@ -152,6 +152,37 @@ saved logs, no retraining (`property_inference.py`).
 - **Caveat:** `N = 20` makes accuracy coarse (steps of 0.05) and noisy — repeat over seeds
   for error bars before publishing.
 
+### 4.4 Defense attempt — edge-level DP _(done, 2026-12-02)_
+
+Does adding Gaussian noise to each released edge sum (`H -> H + E`, aggregate-level DP at
+the edge) stop the attack? Swept as noise-to-signal ratio NSR = noise std / RMS(edge sums);
+reuses the logs, no retraining (`edge_dp.py`).
+
+![Edge-DP](results/edge_dp.png)
+
+| NSR | 0 | 0.01 | 0.03 | 0.1 | 0.3 | 1.0 |
+|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| p=0.3 cosine | 0.85 | 0.85 | 0.85 | 0.85 | 0.84 | 0.72 |
+| p=0.3 property acc | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 |
+| p=0.1 cosine | 0.72 | 0.72 | 0.72 | 0.72 | 0.70 | 0.61 |
+| p=0.1 property acc | 0.40 | 0.40 | 0.40 | 0.40 | 0.40 | 0.45 |
+
+- **The attack is strongly noise-tolerant.** Edge noise equal to the full signal (NSR=1.0)
+  only drops cosine 0.85 -> 0.72 and leaves dominant-class inference at the oracle (0.50).
+  At NSR <= 0.3 it is essentially unaffected.
+- **Why:** the multi-round system is ~16x overdetermined (`T*K = 320` equations for 20
+  unknowns), so least squares averages i.i.d. per-release noise down by ~4x; and the target
+  is a time-average, which is inherently noise-robust.
+- **Implication:** naive edge-DP with fixed per-release noise does **not** defend — the
+  noise needed would be several times the signal, destroying utility (training is already
+  wrecked at NSR=1.0, yet the class still leaks). A principled defense must **scale noise
+  with the number of releases** (DP composition over rounds) — the bridge to proper DP
+  accounting (Fed RDT).
+- **Note / next:** this NSR sweep is not (eps,delta)-calibrated. Next: set noise via a clip
+  bound `C`, report the (eps,delta) under T-round composition, and the utility cost — which
+  will quantify whether *any* usable edge-DP budget stops the attack. This empirically
+  tempers the "aggregate DP -> 0%" claim: here heavy aggregate noise does not even reach 25%.
+
 ## 5. Files
 
 | File | Role |
@@ -195,9 +226,9 @@ Each `log_p*.npz` is a few hundred MB.
    bars; then membership inference.
 3. Sharper non-IID (`α = 0.1`) as a second data point.
 4. Hidden membership → mHSSP; hidden weights are large (`n_i` ∈ 100s–1000s) so are **not** a free port of Yu's small-entry lattice attack (§9A).
-5. Defense (in progress): edge-level DP recovery-vs-noise curve — `edge_dp.py`, post-hoc
-   on the saved logs, no retraining (§9D). Then `K_edge > 1` ablation (§9C) and mobility-
-   aware batch-consistent clustering.
+5. ~~Edge-DP recovery-vs-noise curve~~ **done (§4.4):** attack is noise-tolerant; naive
+   edge-DP fails. Next: (eps,delta)-calibrate the noise via a clip bound and composition
+   over T rounds; `K_edge > 1` ablation (§9C); mobility-aware batch-consistent clustering.
 
 ## 9. Reviewer questions to address
 
