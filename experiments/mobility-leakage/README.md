@@ -183,6 +183,36 @@ reuses the logs, no retraining (`edge_dp.py`).
   will quantify whether *any* usable edge-DP budget stops the attack. This empirically
   tempers the "aggregate DP -> 0%" claim: here heavy aggregate noise does not even reach 25%.
 
+### 4.6 Hidden membership — de-anonymization _(synthetic feasibility done, 2026-12-02)_
+
+The flagship question: if the cloud is **not told** who is grouped with whom (membership
+hidden — the natural "anonymize routing" defense), can it still break privacy? In the uniform
+setting the membership matrix is binary, so with persistent per-client signatures this is a
+noisy Hidden Subset Sum Problem. **Attack:** alternating membership<->signature recovery
+(guess membership -> solve each client's signature by least squares -> re-assign each round's
+devices to groups to match the observed sums -> repeat); `hidden_a_synth.py`.
+
+![Hidden-A synthetic](results/hidden_a_synth.png)
+
+Synthetic (N=20, K=4, random groupings, persistent signature + per-round drift; accuracy =
+fraction of (round, device) assignments recovered, random = 0.25):
+
+| drift | T=30 | T=60 | T=120 |
+|:--:|:--:|:--:|:--:|
+| 0.00 | 1.00 | 1.00 | 1.00 |
+| 0.05 | 0.70 | 1.00 | 1.00 |
+| 0.10 | 0.62 | 0.82 | 0.99 |
+| 0.30 | 0.47 | 0.50 | 0.47 |
+| 0.60+ | ~0.45 | ~0.45 | ~0.45 |
+
+- **Hidden membership IS recoverable** at low-to-moderate drift, and **more rounds compensate
+  for drift** (drift 0.1: T=120 -> 0.99). This is first evidence that anonymizing the routing
+  does not, by itself, stop the attack — the flagship claim.
+- It degrades to better-than-random-but-unreliable (~0.45) once drift >= 0.3.
+- **Make-or-break next:** the *effective* drift of real CIFAR signatures. The full update drifts
+  ~0.86 (§4.2, failure zone), but the distinctive fc2 class-direction is likely far more stable.
+  Step 2 (`hidden_a_real.py`) runs the attack on the fc2 slice of a real uniform log.
+
 ## 5. Files
 
 | File | Role |
@@ -195,6 +225,7 @@ reuses the logs, no retraining (`edge_dp.py`).
 | `edge_dp.py` | defense test: edge-DP recovery-vs-noise curve (reuses logs, no retraining) → `edge_dp.png` |
 | `eps_dp.py` | ⚠ post-hoc ε-DP; noise mis-scaled under n_i-weighting (superseded by `hfl_dp.py`) — keep for the RDP helper |
 | `hfl_dp.py` | DP training variant (clip + calibrated noise, uniform weighting); measures attack AND utility at a real ε |
+| `hidden_a_synth.py` | hidden-membership (de-anonymization) attack — synthetic feasibility → `hidden_a_synth.png` |
 | `run.sh` | runs `p ∈ {0, 0.05, 0.1, 0.3}` then the attack |
 | `verify_download_subset.py`, `verify_linear.py` | §4.1 CPU verification (no GPU, no full download) |
 | `results/` | figures |
