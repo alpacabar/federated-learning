@@ -1,4 +1,13 @@
-"""Edge-DP with a clip bound + RDP accounting (reviewer D, rigorous accounting).
+"""[SUPERSEDED — see hfl_dp.py] Post-hoc edge-DP with RDP accounting.
+
+WARNING: this adds noise z*C to the SAVED edge sums, which are n_i-WEIGHTED (H = sum n_i*Delta).
+With C set from the unweighted per-device norm (~0.8) while n_i ranges into the thousands, the
+noise is ~1000x too small for the eps it claims — so its "eps barely dents the attack" output
+is an ARTIFACT, not a result. Correct sensitivity for a weighted sum is max_i n_i * C.
+Use hfl_dp.py instead: it trains UNDER DP with uniform weighting (sensitivity = C) and measures
+attack success AND utility at the same (eps,delta). Kept here only for the accounting helper.
+
+Original note: Edge-DP with a clip bound + RDP accounting (reviewer D, rigorous accounting).
 Extends edge_dp.py: instead of an arbitrary noise-to-signal ratio, we calibrate the
 Gaussian noise to a privacy budget. Model: each client update is clipped to L2 norm <= C
 (sensitivity C); the edge adds N(0,(z*C)^2) per coordinate to its released sum (noise

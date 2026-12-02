@@ -193,6 +193,8 @@ reuses the logs, no retraining (`edge_dp.py`).
 | `attack.py` | multi-round least-squares reconstruction → `attack.png` |
 | `property_inference.py` | dominant-class leakage from recovered updates (reuses logs, no retraining) → `property_inference.png` |
 | `edge_dp.py` | defense test: edge-DP recovery-vs-noise curve (reuses logs, no retraining) → `edge_dp.png` |
+| `eps_dp.py` | ⚠ post-hoc ε-DP; noise mis-scaled under n_i-weighting (superseded by `hfl_dp.py`) — keep for the RDP helper |
+| `hfl_dp.py` | DP training variant (clip + calibrated noise, uniform weighting); measures attack AND utility at a real ε |
 | `run.sh` | runs `p ∈ {0, 0.05, 0.1, 0.3}` then the attack |
 | `verify_download_subset.py`, `verify_linear.py` | §4.1 CPU verification (no GPU, no full download) |
 | `results/` | figures |
