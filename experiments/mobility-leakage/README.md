@@ -161,6 +161,7 @@ saved logs, no retraining (`property_inference.py`).
 | `hfl.py` | hierarchical FedAvg with mobility → writes `log_p*.npz` (edge sums, membership, `n_i`, `true_avg`) |
 | `attack.py` | multi-round least-squares reconstruction → `attack.png` |
 | `property_inference.py` | dominant-class leakage from recovered updates (reuses logs, no retraining) → `property_inference.png` |
+| `edge_dp.py` | defense test: edge-DP recovery-vs-noise curve (reuses logs, no retraining) → `edge_dp.png` |
 | `run.sh` | runs `p ∈ {0, 0.05, 0.1, 0.3}` then the attack |
 | `verify_download_subset.py`, `verify_linear.py` | §4.1 CPU verification (no GPU, no full download) |
 | `results/` | figures |
@@ -194,7 +195,9 @@ Each `log_p*.npz` is a few hundred MB.
    bars; then membership inference.
 3. Sharper non-IID (`α = 0.1`) as a second data point.
 4. Hidden membership → mHSSP; hidden weights are large (`n_i` ∈ 100s–1000s) so are **not** a free port of Yu's small-entry lattice attack (§9A).
-5. Defense: edge-level DP (measure recovery-vs-σ curve) and mobility-aware batch-consistent clustering (§9D).
+5. Defense (in progress): edge-level DP recovery-vs-noise curve — `edge_dp.py`, post-hoc
+   on the saved logs, no retraining (§9D). Then `K_edge > 1` ablation (§9C) and mobility-
+   aware batch-consistent clustering.
 
 ## 9. Reviewer questions to address
 
