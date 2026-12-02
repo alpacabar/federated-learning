@@ -4,9 +4,11 @@
 *client mobility* — devices re-associating with different edge servers across rounds —
 let an honest-but-curious cloud reconstruct individual client updates?
 
-**Short answer so far.** A *static* hierarchy is safe (the observation system is
-rank-deficient), but even light mobility makes it solvable, and the recovered
-time-averaged update stays accurate despite large round-to-round drift.
+**Short answer.** A *static* hierarchy is safe (the observation system is
+rank-deficient), but even 5% client mobility per round makes it solvable, and recovery
+of each client's time-averaged update rises with mobility. On a CNN the fidelity is
+lower than on a linear model (cosine 0.59–0.85 vs ~0.9) — the next step is a downstream
+privacy metric to confirm this cosine means real leakage (§9B).
 
 Umbrella idea: [`../../ideas/hfl-structural-leakage-dp.md`](../../ideas/hfl-structural-leakage-dp.md) ·
 Motivating paper: [`../../papers/yu2026-topology-betrays-privacy.md`](../../papers/yu2026-topology-betrays-privacy.md)
@@ -90,17 +92,34 @@ vectors) before committing GPU time. Setup: 1,499-image CIFAR-10 subset, linear 
   norm, yet the time-averaged update is recovered at cosine ≈ 0.9.
 - **Control (frozen updates, no drift):** cosine = 1.000 — the linear algebra is exact.
 
-### 4.2 Main experiment — small CNN, GPU _(pending)_
+### 4.2 Main experiment — small CNN, GPU _(done, 2026-12-02)_
 
-Full hierarchical FedAvg, `SmallCNN` on full CIFAR-10, same grid. Results table to be
-filled from `attack.png` / `run.log`:
+Full hierarchical FedAvg, `SmallCNN` (0.27 M params) on full CIFAR-10, 20 devices / 4 edges,
+Dirichlet `α = 0.3`, 80 rounds, final test accuracy ≈ 0.66 across all settings.
+
+![CNN results](results/cnn_attack_summary.png)
 
 | move prob `p` | `rank(A)` | median cosine | min cosine |
 |:--:|:--:|:--:|:--:|
-| 0.00 | _tbd_ | _tbd_ | _tbd_ |
-| 0.05 | _tbd_ | _tbd_ | _tbd_ |
-| 0.10 | _tbd_ | _tbd_ | _tbd_ |
-| 0.30 | _tbd_ | _tbd_ | _tbd_ |
+| 0.00 | **4 / 20** | 0.37 | 0.03 |
+| 0.05 | 20 / 20 | 0.59 | 0.21 |
+| 0.10 | 20 / 20 | 0.72 | 0.11 |
+| 0.30 | 20 / 20 | 0.85 | 0.28 |
+
+- **Control holds:** the static tree stays rank-4 (cosine 0.37 ≈ chance) — mobility is
+  necessary and sufficient to break the system.
+- **Dose-response:** median recovery rises monotonically with mobility (0.59 → 0.72 → 0.85).
+  Crucially, `rank(A)` is already full (20) at *every* `p > 0`, so the gain is **not** about
+  rank — it reflects the **conditioning** of `A`: more mobility → better-conditioned system
+  → higher-fidelity recovery. Rank is necessary; conditioning drives fidelity.
+- **Non-linearity costs the attacker (risk B, confirmed):** the CNN recovers below the
+  linear proxy (0.59–0.85 vs ~0.9 at the same `T`), because the 80 updates sit at 80
+  different parameter points. The worst-device cosine is low and noisy (0.03–0.28), so
+  per-device leakage is uneven. This is exactly why a downstream metric (§9B) is needed to
+  turn "cosine" into "leakage".
+
+_Figure regenerated from the four `run.log` summary points by `results/make_cnn_fig.py`;
+the full per-round curve (`attack.png`) is produced on the cluster by `attack.py`._
 
 ## 5. Files
 
