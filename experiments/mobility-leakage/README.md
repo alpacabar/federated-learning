@@ -7,8 +7,10 @@ let an honest-but-curious cloud reconstruct individual client updates?
 **Short answer.** A *static* hierarchy is safe (the observation system is
 rank-deficient), but even 5% client mobility per round makes it solvable, and recovery
 of each client's time-averaged update rises with mobility. On a CNN the fidelity is
-lower than on a linear model (cosine 0.59–0.85 vs ~0.9) — the next step is a downstream
-privacy metric to confirm this cosine means real leakage (§9B).
+lower than on a linear model (cosine 0.59–0.85 vs ~0.9), but it still **leaks a real
+property**: at `p = 0.3` the attack infers a client's dominant class as accurately as the
+true update would (0.50, 5× random). Leakage scales with mobility and needs the system to
+be well-conditioned, not merely full-rank (§4.3).
 
 Umbrella idea: [`../../ideas/hfl-structural-leakage-dp.md`](../../ideas/hfl-structural-leakage-dp.md) ·
 Motivating paper: [`../../papers/yu2026-topology-betrays-privacy.md`](../../papers/yu2026-topology-betrays-privacy.md)
@@ -121,6 +123,35 @@ Dirichlet `α = 0.3`, 80 rounds, final test accuracy ≈ 0.66 across all setting
 _Figure regenerated from the four `run.log` summary points by `results/make_cnn_fig.py`;
 the full per-round curve (`attack.png`) is produced on the cluster by `attack.py`._
 
+### 4.3 Downstream leakage — property inference _(done, 2026-12-02)_
+
+Does a *recovered* update reveal a client's private property? Readout (assumption-light):
+the final layer's per-class weight-update magnitude is larger for the classes a client
+trained on, so we predict each client's **dominant class** from its recovered vector and
+compare against inference from the true update (oracle) and a random baseline. Reuses the
+saved logs, no retraining (`property_inference.py`).
+
+![Property inference](results/property_inference.png)
+
+| move prob `p` | recovered (attack) | true update (oracle) | random |
+|:--:|:--:|:--:|:--:|
+| 0.00 | 0.20 | 0.55 | 0.10 |
+| 0.05 | 0.20 | 0.60 | 0.10 |
+| 0.10 | 0.40 | 0.50 | 0.10 |
+| 0.30 | **0.50** | 0.50 | 0.10 |
+
+- **Leakage is real (answers §9B).** At `p = 0.3` the attack infers the dominant class as
+  well as if it held the true update (0.50 = oracle, 5× random) — the recovered vector
+  carries a private property, not just a high cosine.
+- **Conditioning, not rank, drives leakage.** At `p = 0.05` the system is already full-rank
+  (cosine 0.59) yet property inference is only 0.20: the recovered vector has the right
+  shape but not enough fine structure. Leakage climbs with mobility (0.20 → 0.40 → 0.50),
+  mirroring the conditioning trend in §4.2.
+- **These are a lower bound.** The oracle itself is only ~0.5–0.6 because the fc2-magnitude
+  readout is deliberately crude; a trained readout would lift both oracle and recovered.
+- **Caveat:** `N = 20` makes accuracy coarse (steps of 0.05) and noisy — repeat over seeds
+  for error bars before publishing.
+
 ## 5. Files
 
 | File | Role |
@@ -129,6 +160,7 @@ the full per-round curve (`attack.png`) is produced on the cluster by `attack.py
 | `model.py` | `SmallCNN` (~0.27 M params) + flatten/unflatten helpers |
 | `hfl.py` | hierarchical FedAvg with mobility → writes `log_p*.npz` (edge sums, membership, `n_i`, `true_avg`) |
 | `attack.py` | multi-round least-squares reconstruction → `attack.png` |
+| `property_inference.py` | dominant-class leakage from recovered updates (reuses logs, no retraining) → `property_inference.png` |
 | `run.sh` | runs `p ∈ {0, 0.05, 0.1, 0.3}` then the attack |
 | `verify_download_subset.py`, `verify_linear.py` | §4.1 CPU verification (no GPU, no full download) |
 | `results/` | figures |
@@ -157,8 +189,9 @@ Each `log_p*.npz` is a few hundred MB.
 ## 8. Next steps
 
 1. Fill §4.2 from the GPU run; compare against §4.1.
-2. **Downstream privacy metric** (property inference under the Dirichlet split, then
-   membership inference) — proves cosine ≈ 0.9 is actual leakage, not just alignment (§9B).
+2. ~~Downstream privacy metric~~ **done (§4.3):** dominant-class inference reaches the oracle
+   at `p = 0.3`. Next: a *trained* readout (lift the oracle) and multiple seeds for error
+   bars; then membership inference.
 3. Sharper non-IID (`α = 0.1`) as a second data point.
 4. Hidden membership → mHSSP; hidden weights are large (`n_i` ∈ 100s–1000s) so are **not** a free port of Yu's small-entry lattice attack (§9A).
 5. Defense: edge-level DP (measure recovery-vs-σ curve) and mobility-aware batch-consistent clustering (§9D).
