@@ -178,10 +178,49 @@ reuses the logs, no retraining (`edge_dp.py`).
   wrecked at NSR=1.0, yet the class still leaks). A principled defense must **scale noise
   with the number of releases** (DP composition over rounds) — the bridge to proper DP
   accounting (Fed RDT).
-- **Note / next:** this NSR sweep is not (eps,delta)-calibrated. Next: set noise via a clip
-  bound `C`, report the (eps,delta) under T-round composition, and the utility cost — which
-  will quantify whether *any* usable edge-DP budget stops the attack. This empirically
-  tempers the "aggregate DP -> 0%" claim: here heavy aggregate noise does not even reach 25%.
+- **Note:** this NSR sweep is not (eps,delta)-calibrated. The calibrated version — noise set via
+  a clip bound `C`, (eps,delta) under T-round composition, and the utility cost — is **§4.5**, and
+  it shows the complementary failure: noise large enough to matter destroys utility at any budget.
+  This empirically tempers the "aggregate DP -> 0%" claim: here heavy aggregate noise does not
+  even reach 25%.
+
+### 4.5 Defense attempt — calibrated client-level DP _(done, 2026-12-03)_
+
+The principled version of §4.4: train with a real DP mechanism and measure the attack **and**
+utility at the same (eps, delta). Uniform weighting, so one client's L2 sensitivity to its edge
+sum is exactly the clip `C`; edge noise `N(0,(z*C)^2)` per coordinate gives noise multiplier `z`;
+T=80 rounds, full participation -> T-fold RDP composition (`hfl_dp.py`, `dp_tradeoff.py`).
+delta = 1e-5.
+
+![DP trade-off](results/dp_tradeoff.png)
+
+| z | 0 | 0.25 | 0.5 | 1.0 | 2.0 | 3.42 | 6.2 | 11.6 |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| eps | inf | 1291 | 331 | 91 | 31 | 16 | 8.0 | 4.0 |
+| property leak (recovered) | 0.45 | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 |
+| property leak (oracle) | 0.60 | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 |
+| utility (test acc) | **0.694** | 0.100 | 0.100 | 0.100 | 0.100 | 0.100 | 0.100 | 0.100 |
+
+- **There is no usable (eps, delta).** Any `z > 0` — even `eps ~ 1291`, a vacuous budget —
+  collapses test accuracy to chance (0.10 on CIFAR-10). The model survives only at `z = 0`.
+- **This is the `sqrt(P)/N` penalty, not an untuned clip.** `norm_probe.py` shows per-client
+  update norms sit at median ~0.9, max ~1.86 — **below `C = 2.0`, so clipping never binds** and
+  the noise is already at the floor the sensitivity allows. Analytically, the injected noise norm
+  is `sqrt(K)*z*C/N * sqrt(P)`; with P ~= 270k and N = 20, even a tuned `C = 0.9` and the smallest
+  worthwhile `z = 0.1` put the noise at **~15x the per-round aggregate signal** (norm ~0.3).
+  Noise only matches signal at `z ~= 0.006` — i.e. effectively no noise, infinite eps.
+- **Why it matters.** In the small-cohort HFL regime (few clients per edge, realistic for
+  cross-silo / edge-server deployments), coordinate-wise DP strong enough to mask the structural
+  leak injects noise orders of magnitude larger than the signal and destroys utility. Clip tuning
+  cannot close the gap; only a much larger `N` or a lower-dimensional model would move the frontier.
+- **Combined with §4.4, both forms of payload noise fail:** small per-release noise is averaged
+  out by the overdetermined multi-round system (§4.4); noise large enough to matter wrecks training
+  (§4.5). Perturbing the *payloads* is a dead end here — which is the motivation for perturbing the
+  *structure* (anonymizing the routing), tested next in §4.6.
+
+_Caveat: utility is a single seed; the `sqrt(P)/N` argument is the general claim. Scaling N to the
+hundreds, or using pretrained / lower-dim features, would shift the privacy-utility frontier and is
+left to future work._
 
 ### 4.6 Hidden membership — de-anonymization _(synthetic feasibility done, 2026-12-02)_
 
@@ -224,8 +263,11 @@ fraction of (round, device) assignments recovered, random = 0.25):
 | `property_inference.py` | dominant-class leakage from recovered updates (reuses logs, no retraining) → `property_inference.png` |
 | `edge_dp.py` | defense test: edge-DP recovery-vs-noise curve (reuses logs, no retraining) → `edge_dp.png` |
 | `eps_dp.py` | ⚠ post-hoc ε-DP; noise mis-scaled under n_i-weighting (superseded by `hfl_dp.py`) — keep for the RDP helper |
-| `hfl_dp.py` | DP training variant (clip + calibrated noise, uniform weighting); measures attack AND utility at a real ε |
+| `hfl_dp.py` | DP training variant (clip + calibrated noise, uniform weighting); stores final test acc; measures attack AND utility at a real ε |
+| `norm_probe.py` | diagnostic: per-client update-norm distribution (to set clip `C` sensibly) |
+| `dp_tradeoff.py` | §4.5 leak-vs-utility curve on one ε axis (reads `hfl_dp.py` logs) → `dp_tradeoff.png` |
 | `hidden_a_synth.py` | hidden-membership (de-anonymization) attack — synthetic feasibility → `hidden_a_synth.png` |
+| `hidden_a_real.py` | de-anonymization attack on the fc2 slice of a real uniform log (§4.6 Step 2) |
 | `run.sh` | runs `p ∈ {0, 0.05, 0.1, 0.3}` then the attack |
 | `verify_download_subset.py`, `verify_linear.py` | §4.1 CPU verification (no GPU, no full download) |
 | `results/` | figures |
@@ -260,8 +302,11 @@ Each `log_p*.npz` is a few hundred MB.
 3. Sharper non-IID (`α = 0.1`) as a second data point.
 4. Hidden membership → mHSSP; hidden weights are large (`n_i` ∈ 100s–1000s) so are **not** a free port of Yu's small-entry lattice attack (§9A).
 5. ~~Edge-DP recovery-vs-noise curve~~ **done (§4.4):** attack is noise-tolerant; naive
-   edge-DP fails. Next: (eps,delta)-calibrate the noise via a clip bound and composition
-   over T rounds; `K_edge > 1` ablation (§9C); mobility-aware batch-consistent clustering.
+   edge-DP fails.
+6. ~~(eps,delta)-calibrated DP + utility~~ **done (§4.5):** no usable budget — the `sqrt(P)/N`
+   penalty collapses utility at any ε; payload noise is a dead end. Motivates structural defense.
+7. **Structural defense (flagship):** `hidden_a_real.py` on a real uniform log — does hiding the
+   routing stop the attack? `K_edge > 1` ablation (§9C); mobility-aware batch-consistent clustering.
 
 ## 9. Reviewer questions to address
 
