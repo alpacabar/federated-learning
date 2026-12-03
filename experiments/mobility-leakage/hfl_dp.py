@@ -46,6 +46,7 @@ def main():
     T, N, K = args.rounds, args.devices, args.edges
     edge_sum = np.zeros((T, K, P), np.float32); true_acc = torch.zeros(N, P)
     teloader = DataLoader(te, batch_size=256); rng = np.random.default_rng(args.seed + 1); clip_frac = []
+    last_acc = 0.0
     for t in range(T):
         set_flat_params(gm, w); upd = torch.zeros(N, P)
         for i in range(N):
@@ -64,11 +65,11 @@ def main():
             with torch.no_grad():
                 for xb, yb in teloader:
                     cor += (gm(xb.to(dev)).argmax(1).cpu() == yb).sum().item(); tot += len(yb)
-            print(f"round {t+1}: test acc {cor/tot:.3f}")
+            last_acc = cor / tot; print(f"round {t+1}: test acc {last_acc:.3f}")
     np.savez_compressed(args.out, edge_sum=edge_sum, membership=a, n_i=np.ones(N),
                         true_avg=(true_acc/T).numpy().astype(np.float32), meta=np.array([N, K, T]),
-                        z=z, C=C, eps=dp_eps(z, T))
-    print(f"saved {args.out}  (clip fraction={np.mean(clip_frac):.2f}, eps={dp_eps(z,T):.2f})")
+                        z=z, C=C, eps=dp_eps(z, T), test_acc=last_acc)
+    print(f"saved {args.out}  (clip fraction={np.mean(clip_frac):.2f}, eps={dp_eps(z,T):.2f}, test acc={last_acc:.3f})")
 
 if __name__ == "__main__":
     main()
